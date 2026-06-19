@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lab_tracking_db
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab_tracking
+    ports:
+      # Host port 5433 -> container 5432 to avoid clashing with a local Postgres.
+      - "5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab_tracking"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Flyway applies the schema (db/migrations) and then the seed (db/seed).
+  # Both locations are listed in `locations` below. To bring up a schema-only
+  # database (e.g. for production), drop the seed location from that list.
+  flyway:
+    # Multi-arch tag (arm64 + amd64): runs natively on Apple Silicon. The older
+    # 10-alpine tag is amd64-only and connects unreliably under emulation.
+    image: flyway/flyway:11
+    container_name: lab_tracking_flyway
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      -url=jdbc:postgresql://db:5432/lab_tracking
+      -user=lab
+      -password=lab
+      -locations=filesystem:/flyway/sql/migrations,filesystem:/flyway/sql/seed
+      -connectRetries=10
+      -baselineOnMigrate=true
+      migrate
+    volumes:
+      - ./db/migrations:/flyway/sql/migrations:ro
+      - ./db/seed:/flyway/sql/seed:ro
+
+volumes:
+  db_data:

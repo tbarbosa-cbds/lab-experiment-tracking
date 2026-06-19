@@ -1,0 +1,12 @@
+# Local env overrides
+.env
+*.local
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/
+*.swp
